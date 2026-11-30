@@ -2250,8 +2250,18 @@
       </div>
 
       <div class="modal-body" id="modal-contract-body">
-        <!-- ZONA DE EXTRAÇÃO AUTOMÁTICA -->
-        <section class="upload-zone-wrapper">
+        <!-- BANNER DE AVISO: MODO CONSULTA (VISITANTE) -->
+        <div id="modal-readonly-notice" class="read-only-banner" style="display: none; margin-bottom: 16px; padding: 10px 14px; background: #EFF6FF; border-left: 4px solid #2563EB; border-radius: 6px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 18px; height: 18px; color: #1D4ED8; flex-shrink: 0;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            <span style="font-size: 12.5px; color: #1E3A8A; line-height: 1.4;">
+              <strong>Modo Consulta (Apenas Leitura):</strong> Os dados deste contrato estão disponíveis apenas para conferência visual. A inclusão de anexos e alteração de campos é restrita à <strong>Área do Gestor (PM7)</strong>.
+            </span>
+          </div>
+        </div>
+
+        <!-- ZONA DE EXTRAÇÃO AUTOMÁTICA (VISÍVEL APENAS PARA GESTOR PM7) -->
+        <section class="upload-zone-wrapper" id="contract-upload-section">
           <div class="upload-zone-header">
             <div class="upload-zone-title">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 17px; height: 17px;">
@@ -2451,7 +2461,7 @@
           </div>
 
           <div class="modal-footer" style="padding: 14px 0 0 0; margin-top: 16px; background: none; border-top: 1px solid var(--pmto-slate-200);">
-            <button type="button" class="btn btn-secondary" onclick="closeContractModal()">Cancelar</button>
+            <button type="button" class="btn btn-secondary" id="btn-cancelar-contrato" onclick="closeContractModal()">Cancelar</button>
             <button type="submit" class="btn btn-primary" id="btn-salvar-contrato">Salvar Contrato no Banco</button>
           </div>
         </form>
@@ -3431,18 +3441,38 @@
 
       // CONTROLE DE ACESSO: MODO LEITURA vs GESTOR
       const isAdm = isAdmin();
+
+      // 1. Ocultar totalmente a área de upload/anexo se for visitante
+      const uploadSec = document.getElementById('contract-upload-section');
+      if (uploadSec) {
+        uploadSec.style.display = isAdm ? 'block' : 'none';
+      }
+
+      // 2. Exibir banner institucional de aviso para visitantes
+      const noticeBanner = document.getElementById('modal-readonly-notice');
+      if (noticeBanner) {
+        noticeBanner.style.display = isAdm ? 'none' : 'flex';
+      }
+
+      // 3. Desabilitar campos do formulário para evitar edição indevida
       const contractForm = document.getElementById('contract-form');
       if (contractForm) {
         contractForm.querySelectorAll('input:not([type="hidden"]), select, textarea').forEach(el => {
           el.disabled = !isAdm;
         });
       }
+
+      // 4. Botão Salvar (visível apenas para Gestor)
       const saveContractBtn = document.getElementById('btn-salvar-contrato');
       if (saveContractBtn) saveContractBtn.style.display = isAdm ? 'inline-flex' : 'none';
 
-      const dropZoneEl = document.getElementById('drop-zone');
-      if (dropZoneEl) dropZoneEl.style.display = isAdm ? 'block' : 'none';
+      // 5. Botão Cancelar muda para "Fechar" em modo leitura
+      const cancelBtn = document.getElementById('btn-cancelar-contrato');
+      if (cancelBtn) {
+        cancelBtn.textContent = isAdm ? 'Cancelar' : 'Fechar';
+      }
 
+      // 6. Título do Modal
       if (!isAdm && id) {
         const c = contracts.find(x => x.id === id);
         document.getElementById('modal-title-text').textContent = `Visualização do Contrato nº ${c ? (c.contrato || 'S/N') : ''} (Apenas Leitura)`;
@@ -3591,12 +3621,22 @@
     /* --------------------------------------------------------------------------
        LEITURA DE ARQUIVOS E EXTRAÇÃO AUTOMÁTICA
        -------------------------------------------------------------------------- */
-    function triggerFileInput() { document.getElementById('contract-file-input').click(); }
+    function triggerFileInput() {
+      if (!isAdmin()) {
+        showToast('Apenas o Gestor PM7 pode anexar arquivos.', 'toast-warning');
+        return;
+      }
+      document.getElementById('contract-file-input').click();
+    }
     function handleDragOver(e) { e.preventDefault(); document.getElementById('dropzone-box').classList.add('dragover'); }
     function handleDragLeave(e) { e.preventDefault(); document.getElementById('dropzone-box').classList.remove('dragover'); }
     function handleFileDrop(e) {
       e.preventDefault();
       document.getElementById('dropzone-box').classList.remove('dragover');
+      if (!isAdmin()) {
+        showToast('Apenas o Gestor PM7 pode anexar arquivos.', 'toast-warning');
+        return;
+      }
       if (e.dataTransfer?.files?.length) handleFileSelected(e.dataTransfer.files);
     }
 
@@ -3739,7 +3779,13 @@
       showToast('Texto copiado!', 'toast-success');
     }
 
-    function openPasteModal() { document.getElementById('modal-paste-backdrop').classList.add('active'); }
+    function openPasteModal() {
+      if (!isAdmin()) {
+        showToast('Apenas o Gestor PM7 pode inserir textos.', 'toast-warning');
+        return;
+      }
+      document.getElementById('modal-paste-backdrop').classList.add('active');
+    }
     function closePasteModal() { document.getElementById('modal-paste-backdrop').classList.remove('active'); }
     function processPastedText() {
       const t = document.getElementById('paste-input-textarea').value;
