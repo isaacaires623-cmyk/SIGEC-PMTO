@@ -2276,7 +2276,7 @@
           </div>
 
           <p style="font-size: 12.5px; color: var(--pmto-slate-700); margin-bottom: 10px;">
-            Anexe o contrato em <strong>PDF, DOCX, TXT ou imagem</strong> para preenchimento automático:
+            Anexe <strong>um ou vários documentos</strong> (Contrato, Termo Aditivo, Portaria de Fiscal) em <strong>PDF, DOCX, TXT ou imagem</strong> para o sistema cruzar e preencher tudo:
           </p>
 
           <div class="dropzone-box" id="dropzone-box" onclick="triggerFileInput()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleFileDrop(event)">
@@ -2285,23 +2285,21 @@
               <polyline points="17 8 12 3 7 8"></polyline>
               <line x1="12" y1="3" x2="12" y2="15"></line>
             </svg>
-            <div class="dropzone-text"><strong>Arraste e solte o contrato aqui</strong> ou utilize o botão:</div>
+            <div class="dropzone-text"><strong>Arraste e solte 1 ou mais documentos aqui</strong> ou utilize o botão:</div>
             <div style="margin: 8px 0;">
               <button type="button" class="btn btn-primary btn-sm" onclick="triggerFileInput(); event.stopPropagation();">
-                Escolher arquivo (.pdf, .docx, .txt, .png, .jpg)
+                Escolher arquivos (.pdf, .docx, .txt, .png, .jpg)
               </button>
             </div>
-            <div class="dropzone-subtext">Formatos aceitos: <code>.pdf, .docx, .txt, .png, .jpg</code> (Até 20 MB)</div>
-            <input type="file" id="contract-file-input" style="display: none;" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" onchange="handleFileSelected(this.files)">
+            <div class="dropzone-subtext">Você pode selecionar vários arquivos de uma vez ou adicionar aos poucos. Formatos: <code>.pdf, .docx, .txt, .png, .jpg</code></div>
+            <input type="file" id="contract-file-input" style="display: none;" multiple accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" onchange="handleFileSelected(this.files)">
           </div>
 
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 9px; flex-wrap: wrap; gap: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-top: 9px; flex-wrap: wrap; gap: 8px;">
             <button type="button" class="btn btn-secondary btn-sm" onclick="openPasteModal()">Colar texto manualmente</button>
-            <div id="current-attachment-display" style="display: none;">
-              <span class="attached-file-pill">
-                <span id="attached-filename-text">arquivo.pdf</span>
-                <button type="button" onclick="removeAttachedFile()" style="border: none; background: none; cursor: pointer; color: #DC2626; padding: 2px;">✕</button>
-              </span>
+            <div id="current-attachment-display" style="display: none; flex-wrap: wrap; gap: 6px; align-items: center;">
+              <div id="attached-files-pills" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="removeAttachedFile()" title="Limpar todos os documentos" style="font-size: 11px; padding: 2px 8px; color: #DC2626;">Limpar tudo</button>
             </div>
           </div>
 
@@ -3621,12 +3619,16 @@
     /* --------------------------------------------------------------------------
        LEITURA DE ARQUIVOS E EXTRAÇÃO AUTOMÁTICA
        -------------------------------------------------------------------------- */
+    let extractedDocuments = [];
+
     function triggerFileInput() {
       if (!isAdmin()) {
         showToast('Apenas o Gestor PM7 pode anexar arquivos.', 'toast-warning');
         return;
       }
-      document.getElementById('contract-file-input').click();
+      const input = document.getElementById('contract-file-input');
+      input.value = '';
+      input.click();
     }
     function handleDragOver(e) { e.preventDefault(); document.getElementById('dropzone-box').classList.add('dragover'); }
     function handleDragLeave(e) { e.preventDefault(); document.getElementById('dropzone-box').classList.remove('dragover'); }
@@ -3640,64 +3642,153 @@
       if (e.dataTransfer?.files?.length) handleFileSelected(e.dataTransfer.files);
     }
 
-    function handleFileSelected(files) {
-      if (!files || !files.length) return;
-      const file = files[0];
-      const ext = '.' + file.name.split('.').pop().toLowerCase();
-      pendingFileAttachment = { name: file.name, size: file.size, type: file.type };
-
-      document.getElementById('attached-filename-text').textContent = file.name;
-      document.getElementById('current-attachment-display').style.display = 'inline-flex';
-
-      showExtractionProgress('Lendo documento...', 20);
-      if (ext === '.txt') {
-        const r = new FileReader();
-        r.onload = e => processExtractedText(e.target.result);
-        r.readAsText(file);
-      } else if (ext === '.pdf') {
-        readPdf(file);
-      } else {
-        hideExtractionProgress();
-        showToast('Arquivo anexado. Você pode colar o texto para preenchimento automático.', 'toast-warning');
-      }
-    }
-
-    async function readPdf(file) {
+    async function loadScriptWithFallback(primary, fallback) {
       try {
-        if (!window.pdfjsLib) {
-          showExtractionProgress('Carregando leitor de PDF...', 30);
-          await loadScript(LIBS_CONFIG.pdfjs.primary);
-          window.pdfjsLib.GlobalWorkerOptions.workerSrc = LIBS_CONFIG.pdfjs.workerPrimary;
-        }
-        showExtractionProgress('Extraindo texto...', 50);
-        const reader = new FileReader();
-        reader.onload = async function() {
-          const typedarray = new Uint8Array(this.result);
-          const pdf = await window.pdfjsLib.getDocument({ data: typedarray }).promise;
-          let text = '';
-          for (let i = 1; i <= pdf.numPages; i++) {
-            const page = await pdf.getPage(i);
-            const content = await page.getTextContent();
-            text += content.items.map(it => it.str).join(' ') + '\n';
-          }
-          processExtractedText(text);
-        };
-        reader.readAsArrayBuffer(file);
-      } catch (err) {
-        hideExtractionProgress();
-        showToast('Abra o modo de colagem manual para inserir o texto.', 'toast-warning');
-        openPasteModal();
+        await loadScript(primary);
+      } catch (e) {
+        if (fallback) await loadScript(fallback);
+        else throw e;
       }
     }
 
     function loadScript(src) {
       return new Promise((res, rej) => {
+        if (document.querySelector(`script[src="${src}"]`)) { res(); return; }
         const s = document.createElement('script');
         s.src = src;
         s.onload = res;
         s.onerror = rej;
         document.head.appendChild(s);
       });
+    }
+
+    async function readSingleFileText(file) {
+      const ext = '.' + file.name.split('.').pop().toLowerCase();
+      if (ext === '.txt') {
+        return await file.text();
+      }
+      if (ext === '.pdf') {
+        if (!window.pdfjsLib) {
+          showExtractionProgress('Carregando leitor de PDF...', 25);
+          await loadScriptWithFallback(LIBS_CONFIG.pdfjs.primary, LIBS_CONFIG.pdfjs.fallback);
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = LIBS_CONFIG.pdfjs.workerPrimary;
+        }
+        const buf = await file.arrayBuffer();
+        const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+        let text = '';
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          let lastY = null;
+          let line = '';
+          for (const it of content.items) {
+            const y = it.transform ? Math.round(it.transform[5]) : null;
+            if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
+              text += line.trim() + '\n';
+              line = '';
+            }
+            line += it.str + ' ';
+            lastY = y;
+          }
+          if (line.trim()) text += line.trim() + '\n';
+        }
+        if (text.trim().length < 25) {
+          showToast(`Aviso: "${file.name}" parece ser PDF escaneado (imagem). Se faltar dados, cole o texto ou envie como PNG/JPG.`, 'toast-warning');
+        }
+        return text;
+      }
+      if (ext === '.docx') {
+        if (!window.mammoth) {
+          showExtractionProgress('Carregando leitor de DOCX...', 30);
+          await loadScriptWithFallback(LIBS_CONFIG.mammoth.primary, LIBS_CONFIG.mammoth.fallback);
+        }
+        const buf = await file.arrayBuffer();
+        const result = await window.mammoth.extractRawText({ arrayBuffer: buf });
+        return result.value || '';
+      }
+      if (['.png', '.jpg', '.jpeg'].includes(ext)) {
+        if (!window.Tesseract) {
+          showExtractionProgress('Carregando leitor OCR de imagem...', 30);
+          await loadScriptWithFallback(LIBS_CONFIG.tesseract.primary, LIBS_CONFIG.tesseract.fallback);
+        }
+        showExtractionProgress(`Lendo imagem "${file.name}" (OCR)...`, 55);
+        const res = await window.Tesseract.recognize(file, 'por');
+        return res?.data?.text || '';
+      }
+      throw new Error('Formato não suportado: ' + ext);
+    }
+
+    async function handleFileSelected(files) {
+      if (!files || !files.length) return;
+      const fileArr = Array.from(files);
+      let loadedCount = 0;
+
+      for (let i = 0; i < fileArr.length; i++) {
+        const file = fileArr[i];
+        const pct = Math.round(((i + 0.5) / fileArr.length) * 85) + 10;
+        showExtractionProgress(`Lendo (${i + 1}/${fileArr.length}): ${file.name}...`, pct);
+        try {
+          const text = await readSingleFileText(file);
+          extractedDocuments.push({
+            id: 'doc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+            name: file.name,
+            text: text || ''
+          });
+          loadedCount++;
+        } catch (err) {
+          console.error('Erro ao ler arquivo', file.name, err);
+          showToast(`Não foi possível ler "${file.name}". Tente colar o texto manualmente.`, 'toast-warning');
+        }
+      }
+
+      hideExtractionProgress();
+      renderAttachedFilesPills();
+      if (loadedCount > 0) {
+        reprocessAllDocuments();
+      }
+    }
+
+    function renderAttachedFilesPills() {
+      const display = document.getElementById('current-attachment-display');
+      const pillsEl = document.getElementById('attached-files-pills');
+      if (!display || !pillsEl) return;
+
+      if (extractedDocuments.length === 0) {
+        display.style.display = 'none';
+        pillsEl.innerHTML = '';
+        pendingFileAttachment = null;
+        return;
+      }
+
+      pendingFileAttachment = {
+        name: extractedDocuments.map(d => d.name).join(', '),
+        count: extractedDocuments.length
+      };
+
+      pillsEl.innerHTML = extractedDocuments.map(doc => `
+        <span class="attached-file-pill">
+          <span>${escapeHTML(doc.name)}</span>
+          <button type="button" onclick="removeSingleDocument('${doc.id}')" title="Remover este documento" style="border: none; background: none; cursor: pointer; color: #DC2626; padding: 2px;">✕</button>
+        </span>
+      `).join('');
+      display.style.display = 'inline-flex';
+    }
+
+    function removeSingleDocument(docId) {
+      extractedDocuments = extractedDocuments.filter(d => d.id !== docId);
+      renderAttachedFilesPills();
+      if (extractedDocuments.length > 0) {
+        reprocessAllDocuments();
+      } else {
+        discardExtraction();
+      }
+    }
+
+    function reprocessAllDocuments() {
+      const combined = extractedDocuments
+        .map(d => `===== DOCUMENTO: ${d.name} =====\n${d.text}`)
+        .join('\n\n');
+      processExtractedText(combined);
     }
 
     function showExtractionProgress(status, pct) {
@@ -3712,6 +3803,263 @@
       document.getElementById('extraction-progress-box').style.display = 'none';
     }
 
+    /* --------------------------------------------------------------------------
+       MOTOR DE EXTRAÇÃO INTELIGENTE DE CONTRATOS PÚBLICOS (PMTO / SEI / SGD)
+       -------------------------------------------------------------------------- */
+    const FIELD_LABELS = {
+      fornecedor: 'Fornecedor / Razão Social',
+      objeto: 'Objeto',
+      processo: 'Processo',
+      contrato: 'Número do Contrato',
+      aditivoAtual: 'Aditivo Atual',
+      qtdAditivos: 'Quantidade de Aditivos',
+      inicioVigencia: 'Início da Vigência',
+      fimVigencia: 'Fim da Vigência',
+      valorMensal: 'Valor Mensal (R$)',
+      valorTotal: 'Valor Total (R$)',
+      fiscal: 'Fiscal / Gestor'
+    };
+
+    function normalizeDateBR(raw) {
+      if (!raw) return '';
+      const s = raw.trim();
+      const numMatch = s.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](20\d{2})$/);
+      if (numMatch) {
+        return `${numMatch[1].padStart(2, '0')}/${numMatch[2].padStart(2, '0')}/${numMatch[3]}`;
+      }
+      const months = {
+        janeiro: '01', fevereiro: '02', marco: '03', 'março': '03', abril: '04',
+        maio: '05', junho: '06', julho: '07', agosto: '08', setembro: '09',
+        outubro: '10', novembro: '11', dezembro: '12'
+      };
+      const extMatch = s.toLowerCase().match(/(\d{1,2})\s+de\s+([a-zç]+)\s+de\s+(20\d{2})/);
+      if (extMatch && months[extMatch[2]]) {
+        return `${extMatch[1].padStart(2, '0')}/${months[extMatch[2]]}/${extMatch[3]}`;
+      }
+      return '';
+    }
+
+    function dateBRToComparable(d) {
+      const m = (d || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (!m) return 0;
+      return parseInt(m[3] + m[2] + m[1], 10);
+    }
+
+    function parseMoneyValueBR(str) {
+      if (!str) return 0;
+      return parseFloat(str.replace(/\./g, '').replace(',', '.')) || 0;
+    }
+
+    function cleanExtractedField(val) {
+      return (val || '').replace(/\s+/g, ' ').replace(/^[:\-–\s]+/, '').trim();
+    }
+
+    function isLikelyFieldHeader(line) {
+      return /^(?:fornecedor|raz[ãa]o\s+social|contratad[ao]|objeto|processo|n[úu]mero\s+do\s+contrato|contrato|aditivo\s+atual|quantidade\s+de\s+aditivos|qtd|in[íi]cio\s+da\s+vig[êe]ncia|fim\s+da\s+vig[êe]ncia|vig[êe]ncia|cl[áa]usula|valor\s+mensal|valor\s+total|valor\s+global|fiscal|gestor|nome\s*\/\s*matr[íi]cula|ex\.?:)\b/i.test(line.trim());
+    }
+
+    function extractLabeledBlock(lines, labelRegex, maxLines = 2) {
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        const match = line.match(labelRegex);
+        if (match) {
+          let after = (match[1] || '').trim();
+          if (after && !/^ex\.?:?$/i.test(after)) {
+            if (maxLines > 1) {
+              for (let j = i + 1; j < Math.min(lines.length, i + maxLines); j++) {
+                const nextLine = lines[j].trim();
+                if (!nextLine || isLikelyFieldHeader(nextLine) || /^=====/.test(nextLine)) break;
+                after += ' ' + nextLine;
+              }
+            }
+            return cleanExtractedField(after);
+          }
+          for (let j = i + 1; j < Math.min(lines.length, i + 4); j++) {
+            const nextLine = lines[j].trim();
+            if (!nextLine || /^ex\.?:?\s/i.test(nextLine)) continue;
+            if (isLikelyFieldHeader(nextLine) || /^=====/.test(nextLine)) break;
+            let collected = nextLine;
+            if (maxLines > 1) {
+              for (let k = j + 1; k < Math.min(lines.length, j + maxLines); k++) {
+                const nl = lines[k].trim();
+                if (!nl || isLikelyFieldHeader(nl) || /^=====/.test(nl)) break;
+                collected += ' ' + nl;
+              }
+            }
+            return cleanExtractedField(collected);
+          }
+        }
+      }
+      return '';
+    }
+
+    function parseBrazilianContractText(rawText) {
+      const text = (rawText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      const lines = text.split('\n');
+
+      const result = {
+        fornecedor: '',
+        objeto: '',
+        processo: '',
+        contrato: '',
+        aditivoAtual: '',
+        qtdAditivos: '',
+        inicioVigencia: '',
+        fimVigencia: '',
+        valorMensal: '',
+        valorTotal: '',
+        fiscal: ''
+      };
+
+      // 1. FORNECEDOR / RAZÃO SOCIAL
+      let forn = extractLabeledBlock(lines, /^(?:fornecedor|raz[ãa]o\s+social(?:\s+da\s+contratada)?|contratad[ao]|empresa\s+contratada|empresa|credenciad[ao])\s*[:\-–]?\s*(.*)$/i, 1);
+      if (!forn) {
+        const inlineForn = text.match(/(?:contratad[ao]|fornecedor|raz[ãa]o\s+social(?:\s+da\s+contratada)?|empresa)\s*[:\-–]\s*([^\n;]{3,120})/i)
+          || text.match(/(?:e\s+de\s+outro\s+lado\s+(?:a\s+empresa\s+)?)([A-ZÀ-Ÿ0-9][^,\n]{3,90}?)(?:,\s*inscrit[ao]|,\s*CNPJ)/i);
+        if (inlineForn) forn = cleanExtractedField(inlineForn[1]);
+      }
+      if (forn) {
+        forn = forn.replace(/,\s*(?:inscrit[ao]|pessoa\s+jur[íi]dica|com\s+sede|doravante|CNPJ).*$/i, '').trim();
+        if (!/^raz[ãa]o\s+social\s+da\s+contratada$/i.test(forn)) {
+          result.fornecedor = forn;
+        }
+      }
+
+      // 2. OBJETO
+      let obj = extractLabeledBlock(lines, /^(?:cl[áa]usula\s+(?:primeira|1[ªa°]?)\s*[\-–:]\s*(?:do\s+)?objeto|objeto(?:\s+do\s+contrato)?)\s*[:\-–]?\s*(.*)$/i, 4);
+      if (!obj) {
+        const inlineObj = text.match(/(?:cl[áa]usula\s+(?:primeira|1[ªa°]?)\s*[\-–:]\s*(?:do\s+)?objeto|objeto)\s*[:\-–]\s*([\s\S]{10,450}?)(?=\n\s*(?:processo|contrato|valor|vig[êe]ncia|cl[áa]usula|dotação|fiscal|fornecedor)|$)/i);
+        if (inlineObj) obj = cleanExtractedField(inlineObj[1]);
+      }
+      if (obj) {
+        obj = obj.replace(/^(?:o\s+presente\s+(?:contrato|instrumento|termo)\s+tem\s+(?:por|como)\s+objeto\s+(?:a|o)?\s*)/i, '').trim();
+        result.objeto = obj;
+      }
+
+      // 3. PROCESSO (SEI / NUP / SGD / Processo Administrativo)
+      let proc = extractLabeledBlock(lines, /^(?:processo(?:\s+(?:administrativo|sei|nup|sgd))?|sei|nup|sgd)\s*(?:n[º°\.]*)?\s*[:\-–]?\s*(.*)$/i, 1);
+      if (!proc) {
+        const inlineProc = text.match(/(?:processo\s*(?:administrativo|sei|nup|sgd)?|sei|nup|sgd)\s*(?:n[º°\.]*)?\s*[:\-–]?\s*([0-9]{2,6}[\.\/\-][0-9A-Za-z\.\/\-]{3,30})/i);
+        if (inlineProc) proc = cleanExtractedField(inlineProc[1]);
+      }
+      if (proc) result.processo = proc;
+
+      // 4. NÚMERO DO CONTRATO
+      let cont = extractLabeledBlock(lines, /^(?:n[úu]mero\s+do\s+contrato|contrato(?:\s+administrativo)?|termo\s+de\s+contrato)\s*(?:n[º°\.]*)?\s*[:\-–]?\s*(.*)$/i, 1);
+      if (!cont) {
+        const inlineCont = text.match(/(?:n[úu]mero\s+do\s+contrato|contrato\s*(?:administrativo)?|termo\s+de\s+contrato)\s*(?:n[º°\.]*)?\s*[:\-–]?\s*([0-9]{1,6}\/20\d{2})/i);
+        if (inlineCont) cont = cleanExtractedField(inlineCont[1]);
+      }
+      if (cont) {
+        const shortCont = cont.match(/([0-9]{1,6}\/20\d{2})/);
+        result.contrato = shortCont ? shortCont[1] : cont;
+      }
+
+      // 5. ADITIVO ATUAL
+      let adit = extractLabeledBlock(lines, /^(?:aditivo\s+atual|termo\s+aditivo\s+atual)\s*[:\-–]?\s*(.*)$/i, 1);
+      if (!adit) {
+        const aditMatch = text.match(/\b([1-9][º°]?\s*(?:termo\s+aditivo|aditivo|apostilamento))\b/i);
+        if (aditMatch) {
+          adit = cleanExtractedField(aditMatch[1]);
+        } else {
+          const ordMap = { primeiro: '1º', segundo: '2º', terceiro: '3º', quarto: '4º', quinto: '5º', sexto: '6º' };
+          const ordMatch = text.match(/\b(primeiro|segundo|terceiro|quarto|quinto|sexto)\s+(termo\s+aditivo|apostilamento)\b/i);
+          if (ordMatch) {
+            adit = `${ordMap[ordMatch[1].toLowerCase()]} ${ordMatch[2]}`;
+          }
+        }
+      }
+      if (adit) result.aditivoAtual = adit;
+
+      // 6. QUANTIDADE DE ADITIVOS
+      let qtd = extractLabeledBlock(lines, /^(?:quantidade\s+de\s+aditivos|qtd\.?\s*(?:de\s*)?aditivos|n[úu]mero\s+de\s+aditivos)\s*[:\-–]?\s*(.*)$/i, 1);
+      if (qtd) {
+        const qm = qtd.match(/(\d+)/);
+        if (qm) result.qtdAditivos = qm[1];
+      } else if (result.aditivoAtual) {
+        const qm = result.aditivoAtual.match(/^(\d+)/);
+        if (qm) result.qtdAditivos = qm[1];
+      }
+
+      // 7. DATAS DE VIGÊNCIA (INÍCIO E FIM)
+      const dateToken = '([0-3]?\\d[\\/\\-\\.][01]?\\d[\\/\\-\\.]20\\d{2}|[0-3]?\\d\\s+de\\s+[a-zç]+\\s+de\\s+20\\d{2})';
+      const iniLabel = extractLabeledBlock(lines, /^(?:in[íi]cio\s*(?:da\s*)?vig[êe]ncia|data\s*(?:de\s*)?in[íi]cio|vig[êe]ncia\s+inicial)\s*[:\-–]?\s*(.*)$/i, 1);
+      if (iniLabel) result.inicioVigencia = normalizeDateBR(iniLabel);
+
+      const fimLabel = extractLabeledBlock(lines, /^(?:fim\s*(?:da\s*)?vig[êe]ncia|t[ée]rmino\s*(?:da\s*)?vig[êe]ncia|data\s*(?:de\s*)?(?:t[ée]rmino|fim|vencimento))\s*[:\-–]?\s*(.*)$/i, 1);
+      if (fimLabel) result.fimVigencia = normalizeDateBR(fimLabel);
+
+      if (!result.inicioVigencia) {
+        const iniMatch = text.match(new RegExp(`(?:in[íi]cio\\s*(?:da\\s*)?vig[êe]ncia|vigente\\s+a\\s+partir\\s+de|a\\s+contar\\s+de|de)\\s*[:\\-–]?\\s*${dateToken}`, 'i'));
+        if (iniMatch) result.inicioVigencia = normalizeDateBR(iniMatch[1]);
+      }
+
+      if (!result.fimVigencia) {
+        const fimMatch = text.match(new RegExp(`(?:fim\\s*(?:da\\s*)?vig[êe]ncia|t[ée]rmino\\s*(?:da\\s*)?vig[êe]ncia|expira\\s+em|v[áa]lido\\s+at[ée]|vig[êe]ncia\\s+at[ée]|at[ée]\\s+(?:o\\s+dia\\s+)?)\\s*[:\\-–]?\\s*${dateToken}`, 'i'));
+        if (fimMatch) result.fimVigencia = normalizeDateBR(fimMatch[1]);
+      }
+
+      // Fallback inteligente por intervalo ou ordenação cronológica de todas as datas no texto
+      const rangeMatch = text.match(new RegExp(`${dateToken}\\s*(?:a|at[ée]|-)\\s*${dateToken}`, 'i'));
+      if (rangeMatch) {
+        if (!result.inicioVigencia) result.inicioVigencia = normalizeDateBR(rangeMatch[1]);
+        if (!result.fimVigencia) result.fimVigencia = normalizeDateBR(rangeMatch[2]);
+      }
+
+      if (!result.inicioVigencia || !result.fimVigencia) {
+        const allDatesRaw = text.match(new RegExp(dateToken, 'gi')) || [];
+        const allDatesNorm = [...new Set(allDatesRaw.map(normalizeDateBR).filter(Boolean))]
+          .sort((a, b) => dateBRToComparable(a) - dateBRToComparable(b));
+        if (allDatesNorm.length >= 2) {
+          if (!result.inicioVigencia) result.inicioVigencia = allDatesNorm[0];
+          if (!result.fimVigencia) result.fimVigencia = allDatesNorm[allDatesNorm.length - 1];
+        } else if (allDatesNorm.length === 1 && !result.fimVigencia) {
+          result.fimVigencia = allDatesNorm[0];
+        }
+      }
+
+      // 8. VALORES (MENSAL E TOTAL)
+      const valMensalLabel = extractLabeledBlock(lines, /^(?:valor\s+mensal(?:\s*\(r\$\))?)\s*[:\-–]?\s*(.*)$/i, 1);
+      if (valMensalLabel) {
+        const m = valMensalLabel.match(/([0-9]{1,3}(?:\.[0-9]{3})*,[0-9]{2})/);
+        if (m) result.valorMensal = m[1];
+      }
+      if (!result.valorMensal) {
+        const vmMatch = text.match(/(?:valor\s+mensal|mensal(?:mente)?|por\s+m[êe]s|parcela\s+mensal)\s*(?:de|estimad[oa]\s+em)?\s*[:\-–]?\s*(?:R\$\s*)?([0-9]{1,3}(?:\.[0-9]{3})*,[0-9]{2})/i);
+        if (vmMatch) result.valorMensal = vmMatch[1];
+      }
+
+      const valTotalLabel = extractLabeledBlock(lines, /^(?:valor\s+(?:total|global)(?:\s*\(r\$\))?)\s*[:\-–]?\s*(.*)$/i, 1);
+      if (valTotalLabel) {
+        const m = valTotalLabel.match(/([0-9]{1,3}(?:\.[0-9]{3})*,[0-9]{2})/);
+        if (m) result.valorTotal = m[1];
+      }
+      if (!result.valorTotal) {
+        const vtMatch = text.match(/(?:valor\s+(?:total|global)|import[âa]ncia\s+total|montante\s+global|valor\s+do\s+contrato)\s*(?:de|estimad[oa]\s+em)?\s*[:\-–]?\s*(?:R\$\s*)?([0-9]{1,3}(?:\.[0-9]{3})*,[0-9]{2})/i);
+        if (vtMatch) result.valorTotal = vtMatch[1];
+      }
+      if (!result.valorTotal) {
+        const allMoney = [...text.matchAll(/R\$\s*([0-9]{1,3}(?:\.[0-9]{3})*,[0-9]{2})/gi)].map(m => m[1]);
+        if (allMoney.length > 0) {
+          allMoney.sort((a, b) => parseMoneyValueBR(b) - parseMoneyValueBR(a));
+          result.valorTotal = allMoney[0];
+        }
+      }
+
+      // 9. FISCAL / GESTOR (NOME / MATRÍCULA)
+      let fisc = extractLabeledBlock(lines, /^(?:fiscal\s*(?:\/\s*gestor|do\s+contrato|titular)?|gestor\s*(?:do\s+contrato)?|nome\s*\/\s*matr[íi]cula)\s*[:\-–]?\s*(.*)$/i, 1);
+      if (!fisc) {
+        const inlineFisc = text.match(/(?:fiscal\s*(?:do\s+contrato|titular|designado)?|gestor\s+do\s+contrato)\s*[:\-–]\s*([^\n;]{4,100})/i)
+          || text.match(/(?:designa(?:r)?\s+(?:como\s+fiscal|o\s+(?:militar|servidor))\s+)([^\n,;]{4,90})/i);
+        if (inlineFisc) fisc = cleanExtractedField(inlineFisc[1]);
+      }
+      if (fisc && !/^nome\s*\/\s*matr[íi]cula$/i.test(fisc)) {
+        result.fiscal = fisc.replace(/\s+como\s+fiscal.*$/i, '').trim();
+      }
+
+      return result;
+    }
+
     function processExtractedText(rawText) {
       hideExtractionProgress();
       const text = (rawText || '').trim();
@@ -3719,51 +4067,63 @@
       document.getElementById('extracted-text-preview').textContent = text;
       document.getElementById('extracted-char-count').textContent = text.length;
 
-      // Motor de RegEx
-      const extracted = {
-        fornecedor: (/contratad[ao]\s*[:\-]\s*([A-Za-zÀ-ÿ0-9\s\.\-&]{3,80})/i.exec(text)?.[1] || '').trim(),
-        contrato: (/contrato\s*(?:n[º°\.]?)?\s*([0-9]{1,5}\/[0-9]{4})/i.exec(text)?.[1] || '').trim(),
-        processo: (/processo\s*(?:sei|nup)?\s*[:\-]?\s*([0-9\.\/\-]+)/i.exec(text)?.[1] || '').trim(),
-        objeto: (/objeto\s*[:\-]\s*([A-Za-zÀ-ÿ0-9\s,\.\-]{15,400})/i.exec(text)?.[1] || '').trim(),
-        valorTotal: (/R\$\s*([0-9]{1,3}(?:\.[0-9]{3})*,[0-9]{2})/i.exec(text)?.[1] || '').trim(),
-        fimVigencia: (/\b([0-3]?[0-9][\/\-][0-1]?[0-9][\/\-]202[5-9])\b/.exec(text)?.[1] || '').trim()
-      };
-
+      const extracted = parseBrazilianContractText(text);
       currentExtractedData = extracted;
+
       const reviewEl = document.getElementById('extracted-fields-review-list');
       reviewEl.innerHTML = '';
 
+      let foundCount = 0;
       Object.entries(extracted).forEach(([k, v]) => {
-        if (v) {
+        if (v !== '' && v !== null && v !== undefined) {
+          foundCount++;
+          const label = FIELD_LABELS[k] || k;
           const row = document.createElement('div');
           row.className = 'extracted-field-row';
-          row.innerHTML = `<span class="extracted-field-name">${k}:</span><span class="extracted-field-val">${escapeHTML(v)}</span><span class="confidence-badge confidence-high">Alta</span>`;
+          row.innerHTML = `<span class="extracted-field-name">${escapeHTML(label)}:</span><span class="extracted-field-val">${escapeHTML(String(v))}</span><span class="confidence-badge confidence-high">Encontrado</span>`;
           reviewEl.appendChild(row);
         }
       });
 
+      if (foundCount === 0) {
+        reviewEl.innerHTML = '<div style="padding: 10px; font-size: 12px; color: var(--pmto-slate-500);">Nenhum campo padrão identificado automaticamente neste trecho. Confira o texto extraído acima ou cole um trecho com os rótulos (Ex.: Fornecedor, Objeto, Contrato, Valor).</div>';
+      }
+
       document.getElementById('extraction-review-panel').style.display = 'block';
-      applyExtractedDataToForm();
-      showToast('✓ Dados extraídos com sucesso do documento!', 'toast-success');
+      if (foundCount > 0) {
+        applyExtractedDataToForm();
+        showToast(`✓ ${foundCount} campo(s) extraído(s) e preenchido(s) automaticamente!`, 'toast-success');
+      } else {
+        showToast('Texto lido, mas nenhum campo padrão foi identificado.', 'toast-warning');
+      }
     }
 
     function applyExtractedDataToForm() {
       if (!currentExtractedData) return;
       const d = currentExtractedData;
       if (d.fornecedor) document.getElementById('field-fornecedor').value = d.fornecedor;
-      if (d.contrato) document.getElementById('field-contrato').value = d.contrato;
-      if (d.processo) document.getElementById('field-processo').value = d.processo;
       if (d.objeto) document.getElementById('field-objeto').value = d.objeto;
+      if (d.processo) document.getElementById('field-processo').value = d.processo;
+      if (d.contrato) document.getElementById('field-contrato').value = d.contrato;
+      if (d.aditivoAtual) document.getElementById('field-aditivo-atual').value = d.aditivoAtual;
+      if (d.qtdAditivos !== '') document.getElementById('field-qtd-aditivos').value = d.qtdAditivos;
+      if (d.inicioVigencia) document.getElementById('field-inicio-vigencia').value = d.inicioVigencia;
+      if (d.fimVigencia) document.getElementById('field-fim-vigencia').value = d.fimVigencia;
+      if (d.valorMensal) document.getElementById('field-valor-mensal').value = d.valorMensal;
       if (d.valorTotal) {
         document.getElementById('field-valor-total').value = d.valorTotal;
-        document.getElementById('field-valor-inicial').value = d.valorTotal;
+        if (!document.getElementById('field-valor-inicial').value) {
+          document.getElementById('field-valor-inicial').value = d.valorTotal;
+        }
       }
-      if (d.fimVigencia) document.getElementById('field-fim-vigencia').value = d.fimVigencia;
+      if (d.fiscal) document.getElementById('field-fiscal').value = d.fiscal;
       updateLiveCalculations();
     }
 
     function discardExtraction() {
       currentExtractedData = null;
+      extractedDocuments = [];
+      renderAttachedFilesPills();
       document.getElementById('extraction-review-panel').style.display = 'none';
       document.getElementById('extracted-text-panel').style.display = 'none';
       hideExtractionProgress();
@@ -3775,8 +4135,8 @@
     }
 
     function copyExtractedText() {
-      navigator.clipboard.writeText(document.getElementById('extracted-text-preview').textContent || '');
-      showToast('Texto copiado!', 'toast-success');
+      const t = document.getElementById('extracted-text-preview').textContent;
+      navigator.clipboard.writeText(t).then(() => showToast('Texto copiado!', 'toast-info'));
     }
 
     function openPasteModal() {
@@ -3784,20 +4144,26 @@
         showToast('Apenas o Gestor PM7 pode inserir textos.', 'toast-warning');
         return;
       }
+      document.getElementById('paste-input-textarea').value = '';
       document.getElementById('modal-paste-backdrop').classList.add('active');
     }
     function closePasteModal() { document.getElementById('modal-paste-backdrop').classList.remove('active'); }
     function processPastedText() {
       const t = document.getElementById('paste-input-textarea').value;
-      if (t) {
+      if (t && t.trim()) {
         closePasteModal();
-        processExtractedText(t);
+        extractedDocuments.push({
+          id: 'paste-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          name: 'Texto Colado #' + (extractedDocuments.filter(d => d.id.startsWith('paste-')).length + 1),
+          text: t.trim()
+        });
+        renderAttachedFilesPills();
+        reprocessAllDocuments();
       }
     }
 
     function removeAttachedFile() {
-      pendingFileAttachment = null;
-      document.getElementById('current-attachment-display').style.display = 'none';
+      discardExtraction();
     }
 
     /* --------------------------------------------------------------------------
