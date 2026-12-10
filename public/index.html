@@ -1738,6 +1738,17 @@
         <span class="badge-counter" id="tab-counter-planejamento" style="background-color: #2563EB; color: #FFF;">0</span>
       </button>
 
+      <button class="nav-tab-btn" role="tab" aria-selected="false" aria-controls="tab-designacoes" id="tab-btn-designacoes" onclick="switchTab('designacoes')">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </svg>
+        Designações
+        <span class="badge-counter" id="tab-counter-designacoes" style="background-color: #D97706; color: #FFF;">0</span>
+      </button>
+
       <button class="nav-tab-btn" role="tab" aria-selected="false" aria-controls="tab-como-usar" id="tab-btn-como-usar" onclick="switchTab('como-usar')">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="10"></circle>
@@ -2111,7 +2122,11 @@
           <div style="display: flex; gap: 10px; align-items: center; flex: 1; max-width: 450px;">
             <input type="text" id="plan-search-input" class="form-control form-control-sm" placeholder="Buscar por objeto, fase ou observação..." oninput="renderPlanningTable()">
           </div>
-          <div style="display: flex; gap: 10px; align-items: center;">
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <select id="plan-filter-executor" class="form-control form-control-sm" style="width: 185px;" onchange="renderPlanningTable()">
+              <option value="TODOS">Todos os Executores</option>
+              <option value="SEM_EXECUTOR">⚠️ Sem Executor</option>
+            </select>
             <select id="plan-filter-ano" class="form-control form-control-sm" style="width: 140px;" onchange="renderPlanningTable()">
               <option value="TODOS">Todos os Anos</option>
             </select>
@@ -2133,8 +2148,9 @@
               <th style="width: 110px; text-align: center;">Ano Previsto</th>
               <th class="th-num" style="width: 150px;">Valor Estimado</th>
               <th style="width: 180px;">Fase Atual</th>
-              <th style="width: 110px; text-align: center;">Prioridade</th>
-              <th style="width: 120px;">Setor</th>
+              <th style="width: 100px; text-align: center;">Prioridade</th>
+              <th style="width: 160px;">Executor Designado</th>
+              <th style="width: 110px;">Setor</th>
               <th style="width: 190px; text-align: right;">Ações</th>
             </tr>
           </thead>
@@ -2143,7 +2159,96 @@
       </div>
     </section>
 
-    <!-- ABA 6: COMO USAR -->
+    <!-- ABA 6: DESIGNAÇÕES DE EXECUTORES -->
+    <section class="tab-pane" id="tab-designacoes" role="tabpanel" aria-labelledby="tab-btn-designacoes">
+      <div class="panel-section-header" style="margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px;">
+        <div>
+          <h2>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px; color: #D97706;">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            Designação de Responsáveis & Execução de Processos
+          </h2>
+          <p style="color: var(--pmto-slate-600); font-size: 13px; margin-top: 4px;">
+            Distribuição dos processos em andamento e demandas futuras para os militares/servidores encarregados pela execução.
+          </p>
+        </div>
+      </div>
+
+      <!-- KPIs DE DESIGNAÇÃO -->
+      <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 22px;">
+        <div class="kpi-card" style="border-left: 4px solid #2563EB;">
+          <span class="kpi-label">Total de Processos</span>
+          <span class="kpi-value" id="desig-kpi-total" style="color: #1E3A8A; font-size: 22px;">0</span>
+          <span class="kpi-subtext">Demandas em planejamento</span>
+        </div>
+        <div class="kpi-card" style="border-left: 4px solid #10B981;">
+          <span class="kpi-label">Já Designados</span>
+          <span class="kpi-value" id="desig-kpi-designados" style="color: #065F46; font-size: 22px;">0</span>
+          <span class="kpi-subtext" id="desig-kpi-designados-valor">R$ 0,00 sob execução</span>
+        </div>
+        <div class="kpi-card" style="border-left: 4px solid #D97706;">
+          <span class="kpi-label">Pendentes de Designação</span>
+          <span class="kpi-value" id="desig-kpi-pendentes" style="color: #92400E; font-size: 22px;">0</span>
+          <span class="kpi-subtext">Aguardando responsável</span>
+        </div>
+        <div class="kpi-card" style="border-left: 4px solid #8B5CF6;">
+          <span class="kpi-label">Executores Ativos</span>
+          <span class="kpi-value" id="desig-kpi-executores" style="color: #5B21B6; font-size: 22px;">0</span>
+          <span class="kpi-subtext">Responsáveis designados</span>
+        </div>
+      </div>
+
+      <!-- DISTRIBUIÇÃO POR EXECUTOR -->
+      <div class="card" style="margin-bottom: 22px; padding: 18px 22px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
+          <h3 style="font-size: 14px; font-weight: 700; color: var(--pmto-navy-primary); display: flex; align-items: center; gap: 8px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px; color: #D97706;"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><polyline points="17 11 19 13 23 9"></polyline></svg>
+            Carga de Processos por Executor (Clique para filtrar)
+          </h3>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="filterDesignacoesByExecutor('TODOS')">Mostrar Todos</button>
+        </div>
+        <div id="desig-executores-cards" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px;">
+          <!-- Cards renderizados via JS -->
+        </div>
+      </div>
+
+      <!-- TABELA DE DESIGNAÇÃO -->
+      <div class="table-container">
+        <div class="table-toolbar" style="padding: 12px 16px; background: var(--pmto-slate-50); border-bottom: 1px solid var(--pmto-slate-200); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <div style="display: flex; gap: 10px; align-items: center; flex: 1; max-width: 420px;">
+            <input type="text" id="desig-search-input" class="form-control form-control-sm" placeholder="Buscar por objeto, executor ou fase..." oninput="renderDesignacoesTab()">
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <select id="desig-filter-executor" class="form-control form-control-sm" style="width: 210px;" onchange="renderDesignacoesTab()">
+              <option value="TODOS">Todos os Processos</option>
+              <option value="SEM_EXECUTOR">⚠️ Apenas Sem Executor</option>
+            </select>
+          </div>
+        </div>
+
+        <table class="pmto-table">
+          <thead>
+            <tr>
+              <th style="width: 40px;">#</th>
+              <th>Demanda / Objeto Previsto</th>
+              <th style="width: 90px; text-align: center;">Ano</th>
+              <th class="th-num" style="width: 140px;">Valor Estimado</th>
+              <th style="width: 170px;">Fase Atual</th>
+              <th style="width: 100px; text-align: center;">Prioridade</th>
+              <th style="width: 200px;">Executor Designado</th>
+              <th style="width: 150px; text-align: right;">Designação</th>
+            </tr>
+          </thead>
+          <tbody id="desig-table-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ABA 7: COMO USAR -->
     <section class="tab-pane" id="tab-como-usar" role="tabpanel" aria-labelledby="tab-btn-como-usar">
       <div class="guide-section">
         <h2>
@@ -2467,6 +2572,34 @@
     </div>
   </div>
 
+  <!-- MODAL RÁPIDO: DESIGNAR EXECUTOR DO PROCESSO -->
+  <div class="modal-backdrop" id="modal-designar-executor-backdrop" role="dialog" aria-modal="true" style="display: none;">
+    <div class="modal-dialog" style="max-width: 480px;">
+      <div class="modal-header" style="background: linear-gradient(135deg, #1E3A8A, #0F172A); border-bottom: 2px solid #D97706;">
+        <h2 style="display: flex; align-items: center; gap: 8px; font-size: 15.5px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 18px; height: 18px; color: #F59E0B;"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><polyline points="17 11 19 13 23 9"></polyline></svg>
+          Designar Executor do Processo
+        </h2>
+        <button class="modal-close-btn" onclick="closeDesignarModal()">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 20px;">
+        <p id="desig-modal-objeto-label" style="font-size: 12.5px; color: var(--pmto-navy-primary); font-weight: 700; background: #F8FAFC; padding: 10px 12px; border-radius: 6px; border-left: 3px solid #2563EB; margin-bottom: 14px;"></p>
+        <form onsubmit="handleSaveDesignacaoRapida(event)">
+          <input type="hidden" id="desig-modal-prev-id">
+          <div class="form-group" style="margin-bottom: 14px;">
+            <label class="form-label" for="desig-modal-executor-input">Militar / Servidor Responsável pela Execução</label>
+            <input type="text" id="desig-modal-executor-input" list="executores-datalist" class="form-control" placeholder="Digite o nome/posto/graduação (ou deixe vazio para remover)" autofocus>
+            <small style="color: var(--pmto-slate-500); font-size: 11px; display: block; margin-top: 4px;">Dica: ao começar a digitar, o sistema sugere executores já cadastrados.</small>
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 8px;">
+            <button type="button" class="btn btn-secondary" onclick="closeDesignarModal()">Cancelar</button>
+            <button type="submit" class="btn btn-primary" style="background: #D97706; border-color: #B45309; font-weight: 700;">Salvar Designação</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: AUTENTICAÇÃO DO GESTOR (PM7 / ATIT) -->
   <div class="modal-backdrop" id="modal-auth-gestor-backdrop" role="dialog" aria-modal="true" style="display: none;">
     <div class="modal-dialog" style="max-width: 440px;">
@@ -2661,9 +2794,17 @@
             </div>
           </div>
 
-          <div class="form-group">
-            <label class="form-label" for="prev-setor-input">Setor Solicitante / Responsável</label>
-            <input type="text" id="prev-setor-input" class="form-control" value="PM7 / ATIT">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label class="form-label" for="prev-executor-input">Responsável pela Execução (Designado)</label>
+              <input type="text" id="prev-executor-input" list="executores-datalist" class="form-control" placeholder="Ex: Cap Silva, Sgt Souza (opcional)">
+              <datalist id="executores-datalist"></datalist>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="prev-setor-input">Setor Solicitante / Responsável</label>
+              <input type="text" id="prev-setor-input" class="form-control" value="PM7 / ATIT">
+            </div>
           </div>
 
           <div class="form-group">
@@ -2982,6 +3123,7 @@
       renderAlertsTab();
       renderReajustesTab();
       renderPlanningTab();
+      renderDesignacoesTab();
       updateTabCounters();
     }
 
@@ -2998,6 +3140,13 @@
       document.getElementById('tab-counter-reajustes').textContent = active.length;
       if (document.getElementById('tab-counter-planejamento')) {
         document.getElementById('tab-counter-planejamento').textContent = plan.length;
+      const pendentesDesig = plan.filter(p => !extractPrevisaoMeta(p.observacoes).executor).length;
+      const desigCounterEl = document.getElementById('tab-counter-designacoes');
+      if (desigCounterEl) {
+        desigCounterEl.textContent = pendentesDesig;
+        desigCounterEl.style.backgroundColor = pendentesDesig > 0 ? '#D97706' : '#10B981';
+        desigCounterEl.title = pendentesDesig > 0 ? `${pendentesDesig} processo(s) aguardando designação` : 'Todos os processos designados';
+      }
       }
     }
 
@@ -4241,11 +4390,52 @@
        -------------------------------------------------------------------------- */
     let editingPrevisaoId = null;
 
+    function extractPrevisaoMeta(obsStr) {
+      let obs = obsStr || '';
+      let prioridade = 'Média';
+      const prioMatch = obs.match(/\[PRIORIDADE:\s*(Alta|Média|Baixa)\]/i);
+      if (prioMatch) {
+        const p = prioMatch[1].toLowerCase();
+        prioridade = p === 'alta' ? 'Alta' : (p === 'baixa' ? 'Baixa' : 'Média');
+        obs = obs.replace(/\[PRIORIDADE:\s*(Alta|Média|Baixa)\]\s*/i, '');
+      }
+      let executor = '';
+      const execMatch = obs.match(/\[EXECUTOR:\s*([^\]]+)\]/i);
+      if (execMatch) {
+        executor = execMatch[1].trim();
+        obs = obs.replace(/\[EXECUTOR:\s*[^\]]+\]\s*/i, '');
+      }
+      return { prioridade, executor, cleanObs: obs.trim() };
+    }
+
+    function buildPrevisaoObs(prioridade, executor, cleanObs) {
+      const parts = [`[PRIORIDADE: ${prioridade || 'Média'}]`];
+      if (executor && executor.trim()) {
+        parts.push(`[EXECUTOR: ${executor.trim()}]`);
+      }
+      if (cleanObs && cleanObs.trim()) {
+        parts.push(cleanObs.trim());
+      }
+      return parts.join(' ');
+    }
+
+    function refreshExecutoresDatalist() {
+      const planList = getPrevisoes();
+      const execs = [...new Set(planList.map(p => extractPrevisaoMeta(p.observacoes).executor).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      const dl = document.getElementById('executores-datalist');
+      if (dl) {
+        dl.innerHTML = execs.map(e => `<option value="${escapeHTML(e)}">`).join('');
+      }
+      return execs;
+    }
+
     function openPrevisaoModal(id = null) {
       editingPrevisaoId = id;
+      refreshExecutoresDatalist();
       const form = document.getElementById('previsao-form');
       form.reset();
       document.getElementById('prev-id-input').value = '';
+      document.getElementById('prev-executor-input').value = '';
 
       if (id) {
         document.getElementById('modal-previsao-title').innerHTML = `
@@ -4262,13 +4452,10 @@
           document.getElementById('prev-fase-input').value = item.aditivoAtual || 'Previsão Orçamentária';
           document.getElementById('prev-setor-input').value = item.fiscal || 'PM7 / ATIT';
 
-          let obs = item.observacoes || '';
-          if (obs.includes('[PRIORIDADE: Alta]')) document.getElementById('prev-prioridade-input').value = 'Alta';
-          else if (obs.includes('[PRIORIDADE: Baixa]')) document.getElementById('prev-prioridade-input').value = 'Baixa';
-          else document.getElementById('prev-prioridade-input').value = 'Média';
-
-          obs = obs.replace(/\[PRIORIDADE:\s*(Alta|Média|Baixa)\]\s*/i, '');
-          document.getElementById('prev-obs-input').value = obs;
+          const meta = extractPrevisaoMeta(item.observacoes);
+          document.getElementById('prev-prioridade-input').value = meta.prioridade;
+          document.getElementById('prev-executor-input').value = meta.executor;
+          document.getElementById('prev-obs-input').value = meta.cleanObs;
         }
       } else {
         document.getElementById('modal-previsao-title').innerHTML = `
@@ -4315,6 +4502,7 @@
       const objeto = document.getElementById('prev-objeto-input').value.trim();
       const fase = document.getElementById('prev-fase-input').value;
       const prioridade = document.getElementById('prev-prioridade-input').value;
+      const executor = document.getElementById('prev-executor-input').value.trim();
       const setor = document.getElementById('prev-setor-input').value.trim() || 'PM7 / ATIT';
       const obs = document.getElementById('prev-obs-input').value.trim();
 
@@ -4337,70 +4525,29 @@
         fiscal: setor,
         marcoReajuste: '',
         prazoPreclusao: '',
-        observacoes: `[PRIORIDADE: ${prioridade}] ${obs}`.trim()
+        observacoes: buildPrevisaoObs(prioridade, executor, obs)
       };
 
       const isNew = !document.getElementById('prev-id-input').value;
       await saveContractToDatabase(record, isNew);
-      closePrevisaoModal();
       await fetchContractsFromDatabase();
       refreshAllViews();
-      showToast(isNew ? '✓ Previsão futura cadastrada no banco!' : '✓ Previsão atualizada com sucesso!', 'toast-success');
-    }
-
-    function converterPrevisaoEmContrato(id) {
-      if (!isAdmin()) {
-        showToast('Acesso restrito: apenas o Gestor PM7 pode converter demandas.', 'toast-error');
-        openAuthModal();
-        return;
-      }
-      const prev = contracts.find(c => c.id === id);
-      if (!prev) return;
-
-      if (confirm(`Deseja converter a previsão "${prev.objeto.substring(0, 50)}..." em um Contrato Ativo formalizado?`)) {
-        openContractModal();
-        document.getElementById('field-objeto').value = prev.objeto || '';
-        document.getElementById('field-valor-total').value = prev.valorTotal || '';
-        document.getElementById('field-valor-inicial').value = prev.valorTotal || '';
-        document.getElementById('field-fiscal').value = prev.fiscal || 'PM7 / ATIT';
-        document.getElementById('field-fornecedor').value = '';
-        document.getElementById('field-contrato').value = '';
-        document.getElementById('field-processo').value = '';
-        document.getElementById('field-fim-vigencia').value = '';
-
-        deleteContractFromDatabase(id).then(() => {
-          fetchContractsFromDatabase().then(() => refreshAllViews());
-        });
-
-        showToast('Demanda importada! Digite o Nº do Contrato assinado e o Fornecedor para salvar.', 'toast-warning');
-      }
+      closePrevisaoModal();
+      showToast(isNew ? 'Nova previsão cadastrada no banco!' : 'Previsão atualizada com sucesso!', 'toast-success');
     }
 
     function renderPlanningTab() {
       const planList = getPrevisoes();
+      const execs = refreshExecutoresDatalist();
       const search = (document.getElementById('plan-search-input')?.value || '').toLowerCase().trim();
       const filterAno = document.getElementById('plan-filter-ano')?.value || 'TODOS';
       const filterFase = document.getElementById('plan-filter-fase')?.value || 'TODAS';
-
-      const selectAno = document.getElementById('plan-filter-ano');
-      if (selectAno) {
-        const anosSet = new Set(['2026', '2027', '2028', '2029', '2030']);
-        planList.forEach(p => {
-          const a = (p.fimVigencia || '').match(/\d{4}/);
-          if (a) anosSet.add(a[0]);
-        });
-        const currentVal = selectAno.value;
-        const sortedAnos = Array.from(anosSet).sort();
-        selectAno.innerHTML = '<option value="TODOS">Todos os Anos</option>' + sortedAnos.map(ano => `<option value="${ano}">${ano}</option>`).join('');
-        selectAno.value = currentVal;
-      }
+      const filterExec = document.getElementById('plan-filter-executor')?.value || 'TODOS';
 
       let totalValor = 0;
       let valorAno1 = 0;
-      let valorAnosSeguintes = 0;
+      let valorSeguintes = 0;
       const currentYear = new Date().getFullYear();
-      const ano1 = currentYear + 1;
-
       const anosValores = {};
 
       planList.forEach(p => {
@@ -4410,44 +4557,72 @@
         const ano = anoMatch ? parseInt(anoMatch[0], 10) : currentYear + 1;
 
         anosValores[ano] = (anosValores[ano] || 0) + val;
-
         if (ano <= currentYear + 1) {
           valorAno1 += val;
         } else {
-          valorAnosSeguintes += val;
+          valorSeguintes += val;
         }
       });
 
-      document.getElementById('plan-kpi-total-valor').textContent = formatCurrencyBR(totalValor);
-      document.getElementById('plan-kpi-total-count').textContent = `${planList.length} processo${planList.length !== 1 ? 's' : ''} previsto${planList.length !== 1 ? 's' : ''}`;
-      document.getElementById('plan-kpi-ano1-valor').textContent = formatCurrencyBR(valorAno1);
-      document.getElementById('plan-kpi-ano1-label').textContent = `Até ${ano1}`;
-      document.getElementById('plan-kpi-anos-seguintes-valor').textContent = formatCurrencyBR(valorAnosSeguintes);
+      const elTotalVal = document.getElementById('plan-kpi-total-valor');
+      if (elTotalVal) {
+        elTotalVal.textContent = formatCurrencyBR(totalValor);
+        document.getElementById('plan-kpi-total-count').textContent = `${planList.length} processos previstos`;
+        document.getElementById('plan-kpi-ano1-valor').textContent = formatCurrencyBR(valorAno1);
+        document.getElementById('plan-kpi-ano1-label').textContent = `Até ${currentYear + 1}`;
+        document.getElementById('plan-kpi-anos-seguintes-valor').textContent = formatCurrencyBR(valorSeguintes);
+      }
 
-      const chartContainer = document.getElementById('plan-chart-bars-container');
+      // Atualizar select de anos
+      const selectAno = document.getElementById('plan-filter-ano');
       const anosArr = Object.keys(anosValores).sort();
-      if (anosArr.length === 0) {
-        chartContainer.innerHTML = '<div style="color:var(--pmto-slate-400); font-size:12px; text-align:center; padding: 10px;">Nenhuma previsão cadastrada para gerar projeção plurianual.</div>';
-      } else {
-        const maxVal = Math.max(...Object.values(anosValores), 1);
-        chartContainer.innerHTML = anosArr.map(ano => {
-          const val = anosValores[ano];
-          const pct = Math.max(6, (val / maxVal) * 100);
-          return `
-            <div style="display: flex; flex-direction: column; gap: 4px;">
-              <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600;">
-                <span style="color: var(--pmto-navy-primary);">Ano ${ano}</span>
-                <span style="color: #1D4ED8; font-weight: 700;">${formatCurrencyBR(val)}</span>
+      if (selectAno) {
+        const currentSelected = selectAno.value;
+        selectAno.innerHTML = '<option value="TODOS">Todos os Anos</option>';
+        anosArr.forEach(ano => {
+          selectAno.innerHTML += `<option value="${ano}">Ano ${ano}</option>`;
+        });
+        if (anosArr.includes(currentSelected)) selectAno.value = currentSelected;
+      }
+
+      // Atualizar select de executores
+      const selectExec = document.getElementById('plan-filter-executor');
+      if (selectExec) {
+        const curExec = selectExec.value;
+        selectExec.innerHTML = '<option value="TODOS">Todos os Executores</option><option value="SEM_EXECUTOR">⚠️ Sem Executor</option>';
+        execs.forEach(ex => {
+          selectExec.innerHTML += `<option value="${escapeHTML(ex)}">${escapeHTML(ex)}</option>`;
+        });
+        if (curExec === 'SEM_EXECUTOR' || execs.includes(curExec)) selectExec.value = curExec;
+      }
+
+      // Renderizar gráfico de barras por ano
+      const chartContainer = document.getElementById('plan-chart-bars-container');
+      if (chartContainer) {
+        if (anosArr.length === 0) {
+          chartContainer.innerHTML = '<div style="text-align: center; padding: 18px; color: var(--pmto-slate-400); font-size: 12.5px;">Cadastre uma demanda futura para gerar projeção plurianual.</div>';
+        } else {
+          const maxVal = Math.max(...Object.values(anosValores), 1);
+          chartContainer.innerHTML = anosArr.map(ano => {
+            const val = anosValores[ano];
+            const pct = Math.max(6, (val / maxVal) * 100);
+            return `
+              <div style="display: flex; flex-direction: column; gap: 4px;">
+                <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600;">
+                  <span style="color: var(--pmto-navy-primary);">Ano ${ano}</span>
+                  <span style="color: #1D4ED8; font-weight: 700;">${formatCurrencyBR(val)}</span>
+                </div>
+                <div style="width: 100%; height: 10px; background: var(--pmto-slate-100); border-radius: 5px; overflow: hidden;">
+                  <div style="width: ${pct}%; height: 100%; background: linear-gradient(90deg, #2563EB, #60A5FA); border-radius: 5px;"></div>
+                </div>
               </div>
-              <div style="width: 100%; height: 10px; background: var(--pmto-slate-100); border-radius: 5px; overflow: hidden;">
-                <div style="width: ${pct}%; height: 100%; background: linear-gradient(90deg, #2563EB, #60A5FA); border-radius: 5px;"></div>
-              </div>
-            </div>
-          `;
-        }).join('');
+            `;
+          }).join('');
+        }
       }
 
       let filtered = planList.filter(p => {
+        const meta = extractPrevisaoMeta(p.observacoes);
         const text = `${p.objeto} ${p.aditivoAtual} ${p.observacoes} ${p.fiscal}`.toLowerCase();
         if (search && !text.includes(search)) return false;
 
@@ -4456,13 +4631,18 @@
         if (filterAno !== 'TODOS' && anoStr !== filterAno) return false;
 
         if (filterFase !== 'TODAS' && p.aditivoAtual !== filterFase) return false;
+
+        if (filterExec === 'SEM_EXECUTOR' && meta.executor) return false;
+        if (filterExec !== 'TODOS' && filterExec !== 'SEM_EXECUTOR' && meta.executor !== filterExec) return false;
+
         return true;
       });
 
       const tbody = document.getElementById('plan-table-tbody');
+      if (!tbody) return;
       tbody.innerHTML = '';
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 30px; color: var(--pmto-slate-400);">Nenhum processo em andamento ou previsão cadastrada. Clique no botão acima para adicionar.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; padding: 30px; color: var(--pmto-slate-400);">Nenhum processo em andamento ou previsão encontrada para os filtros aplicados.</td></tr>`;
         return;
       }
 
@@ -4470,28 +4650,30 @@
         const anoMatch = (p.fimVigencia || '').match(/\d{4}/);
         const ano = anoMatch ? anoMatch[0] : '--';
         const valNum = parseCurrencyBR(p.valorTotal);
+        const meta = extractPrevisaoMeta(p.observacoes);
 
-        let prioridade = 'Média';
         let prioridadeClass = 'badge-monitorar';
-        if ((p.observacoes || '').includes('[PRIORIDADE: Alta]')) {
-          prioridade = 'Alta';
-          prioridadeClass = 'badge-vencido';
-        } else if ((p.observacoes || '').includes('[PRIORIDADE: Baixa]')) {
-          prioridade = 'Baixa';
-          prioridadeClass = 'badge-regular';
-        }
+        if (meta.prioridade === 'Alta') prioridadeClass = 'badge-vencido';
+        else if (meta.prioridade === 'Baixa') prioridadeClass = 'badge-regular';
+
+        const executorHtml = meta.executor
+          ? `<span class="badge" style="background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0; font-weight:600; font-size:11px;">👤 ${escapeHTML(meta.executor)}</span>`
+          : (isAdmin()
+              ? `<button type="button" class="btn btn-sm" onclick="openDesignarModal('${p.id}')" style="background:#FEF3C7; color:#92400E; border:1px solid #FDE68A; font-size:11px; padding:2px 8px; font-weight:600;">+ Designar</button>`
+              : `<span style="color: var(--pmto-slate-400); font-size:11.5px; font-style:italic;">Não designado</span>`);
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${index + 1}</td>
           <td>
             <strong style="color: var(--pmto-navy-primary); font-size: 13px;">${escapeHTML(p.objeto)}</strong>
-            ${p.observacoes ? `<div style="font-size: 11px; color: var(--pmto-slate-500); margin-top: 2px;">${escapeHTML(p.observacoes.replace(/\[PRIORIDADE:\s*(Alta|Média|Baixa)\]\s*/i, ''))}</div>` : ''}
+            ${meta.cleanObs ? `<div style="font-size: 11px; color: var(--pmto-slate-500); margin-top: 2px;">${escapeHTML(meta.cleanObs)}</div>` : ''}
           </td>
           <td style="text-align: center;"><span class="badge" style="background:#EFF6FF; color:#1D4ED8; font-weight:700;">${ano}</span></td>
           <td class="td-num"><strong>${formatCurrencyBR(valNum)}</strong></td>
           <td><span class="badge" style="background:#F1F5F9; color:#334155; font-size:11px;">${escapeHTML(p.aditivoAtual || 'Previsão')}</span></td>
-          <td style="text-align: center;"><span class="badge ${prioridadeClass}">${prioridade}</span></td>
+          <td style="text-align: center;"><span class="badge ${prioridadeClass}">${meta.prioridade}</span></td>
+          <td>${executorHtml}</td>
           <td><small style="font-weight:600; color:var(--pmto-slate-600);">${escapeHTML(p.fiscal || 'PM7 / ATIT')}</small></td>
           <td style="text-align: right;">
             ${isAdmin() ? `
@@ -4519,6 +4701,212 @@
 
     function renderPlanningTable() {
       renderPlanningTab();
+    }
+
+    /* --------------------------------------------------------------------------
+       ABA DESIGNAÇÕES (DISTRIBUIÇÃO POR EXECUTOR)
+       -------------------------------------------------------------------------- */
+    function openDesignarModal(prevId) {
+      if (!isAdmin()) {
+        showToast('Acesso restrito: apenas o Gestor PM7 pode designar responsáveis.', 'toast-error');
+        openAuthModal();
+        return;
+      }
+      const item = contracts.find(c => c.id === prevId);
+      if (!item) return;
+      refreshExecutoresDatalist();
+      const meta = extractPrevisaoMeta(item.observacoes);
+      document.getElementById('desig-modal-prev-id').value = item.id;
+      document.getElementById('desig-modal-objeto-label').textContent = item.objeto || 'Processo sem descrição';
+      const input = document.getElementById('desig-modal-executor-input');
+      input.value = meta.executor || '';
+      const modal = document.getElementById('modal-designar-executor-backdrop');
+      modal.style.display = 'flex';
+      modal.classList.add('active');
+      setTimeout(() => input.focus(), 100);
+    }
+
+    function closeDesignarModal() {
+      const modal = document.getElementById('modal-designar-executor-backdrop');
+      if (modal) {
+        modal.style.display = 'none';
+        modal.classList.remove('active');
+      }
+    }
+
+    async function handleSaveDesignacaoRapida(e) {
+      e.preventDefault();
+      if (!isAdmin()) return;
+      const id = document.getElementById('desig-modal-prev-id').value;
+      const novoExecutor = document.getElementById('desig-modal-executor-input').value.trim();
+      const item = contracts.find(c => c.id === id);
+      if (!item) return;
+
+      const meta = extractPrevisaoMeta(item.observacoes);
+      const updatedRecord = {
+        ...item,
+        observacoes: buildPrevisaoObs(meta.prioridade, novoExecutor, meta.cleanObs)
+      };
+
+      await saveContractToDatabase(updatedRecord, false);
+      await fetchContractsFromDatabase();
+      closeDesignarModal();
+      refreshAllViews();
+      showToast(novoExecutor ? `Processo designado para ${novoExecutor}!` : 'Designação removida.', 'toast-success');
+    }
+
+    function filterDesignacoesByExecutor(execName) {
+      const sel = document.getElementById('desig-filter-executor');
+      if (sel) {
+        sel.value = execName;
+        renderDesignacoesTab();
+      }
+    }
+
+    function renderDesignacoesTab() {
+      const planList = getPrevisoes();
+      const execStats = {};
+      let totalDesignados = 0;
+      let totalPendentes = 0;
+      let valorDesignado = 0;
+      let valorPendente = 0;
+
+      planList.forEach(p => {
+        const meta = extractPrevisaoMeta(p.observacoes);
+        const val = parseCurrencyBR(p.valorTotal);
+        if (meta.executor) {
+          totalDesignados++;
+          valorDesignado += val;
+          if (!execStats[meta.executor]) execStats[meta.executor] = { count: 0, valor: 0 };
+          execStats[meta.executor].count++;
+          execStats[meta.executor].valor += val;
+        } else {
+          totalPendentes++;
+          valorPendente += val;
+        }
+      });
+
+      const execNames = Object.keys(execStats).sort((a, b) => execStats[b].count - execStats[a].count || a.localeCompare(b));
+
+      const kpiTotal = document.getElementById('desig-kpi-total');
+      if (kpiTotal) {
+        kpiTotal.textContent = planList.length;
+        document.getElementById('desig-kpi-designados').textContent = totalDesignados;
+        document.getElementById('desig-kpi-designados-valor').textContent = `${formatCurrencyBR(valorDesignado)} sob execução`;
+        document.getElementById('desig-kpi-pendentes').textContent = totalPendentes;
+        document.getElementById('desig-kpi-executores').textContent = execNames.length;
+      }
+
+      // Atualizar select de filtro
+      const selExec = document.getElementById('desig-filter-executor');
+      let currentFilter = 'TODOS';
+      if (selExec) {
+        currentFilter = selExec.value;
+        selExec.innerHTML = '<option value="TODOS">Todos os Processos</option><option value="SEM_EXECUTOR">⚠️ Apenas Sem Executor</option>';
+        execNames.forEach(name => {
+          selExec.innerHTML += `<option value="${escapeHTML(name)}">👤 ${escapeHTML(name)} (${execStats[name].count})</option>`;
+        });
+        if (currentFilter === 'SEM_EXECUTOR' || execNames.includes(currentFilter)) {
+          selExec.value = currentFilter;
+        } else {
+          currentFilter = 'TODOS';
+        }
+      }
+
+      // Renderizar cards de carga por executor
+      const cardsEl = document.getElementById('desig-executores-cards');
+      if (cardsEl) {
+        if (planList.length === 0) {
+          cardsEl.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 16px; color: var(--pmto-slate-400); font-size: 12.5px;">Nenhum processo cadastrado na aba Planejamento ainda.</div>';
+        } else {
+          let cardsHtml = '';
+          if (totalPendentes > 0) {
+            const activeBorder = currentFilter === 'SEM_EXECUTOR' ? 'border: 2px solid #D97706; background: #FFFBEB;' : 'border: 1px solid #FDE68A; background: #FFFBEB;';
+            cardsHtml += `
+              <div onclick="filterDesignacoesByExecutor('SEM_EXECUTOR')" style="cursor: pointer; border-radius: 8px; padding: 12px 14px; ${activeBorder} transition: transform 0.1s;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                  <strong style="color: #92400E; font-size: 13px;">⚠️ Sem Executor</strong>
+                  <span class="badge" style="background: #F59E0B; color: #FFF; font-weight: 700;">${totalPendentes}</span>
+                </div>
+                <div style="font-size: 12px; color: #78350F; font-weight: 600;">${formatCurrencyBR(valorPendente)}</div>
+                <div style="font-size: 11px; color: #B45309; margin-top: 2px;">Aguardando designação</div>
+              </div>
+            `;
+          }
+          execNames.forEach(name => {
+            const st = execStats[name];
+            const isSelected = currentFilter === name;
+            const styleStr = isSelected ? 'border: 2px solid #2563EB; background: #EFF6FF;' : 'border: 1px solid var(--pmto-slate-200); background: #FFFFFF;';
+            cardsHtml += `
+              <div onclick="filterDesignacoesByExecutor('${escapeHTML(name).replace(/'/g, "\\'")}')" style="cursor: pointer; border-radius: 8px; padding: 12px 14px; ${styleStr} transition: transform 0.1s;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px;">
+                  <strong style="color: var(--pmto-navy-primary); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">👤 ${escapeHTML(name)}</strong>
+                  <span class="badge" style="background: #1E3A8A; color: #FFF; font-weight: 700;">${st.count}</span>
+                </div>
+                <div style="font-size: 12px; color: #1D4ED8; font-weight: 700;">${formatCurrencyBR(st.valor)}</div>
+                <div style="font-size: 11px; color: var(--pmto-slate-500); margin-top: 2px;">${st.count === 1 ? '1 processo designado' : `${st.count} processos designados`}</div>
+              </div>
+            `;
+          });
+          cardsEl.innerHTML = cardsHtml;
+        }
+      }
+
+      // Renderizar tabela de designações
+      const search = (document.getElementById('desig-search-input')?.value || '').toLowerCase().trim();
+      const filtered = planList.filter(p => {
+        const meta = extractPrevisaoMeta(p.observacoes);
+        if (currentFilter === 'SEM_EXECUTOR' && meta.executor) return false;
+        if (currentFilter !== 'TODOS' && currentFilter !== 'SEM_EXECUTOR' && meta.executor !== currentFilter) return false;
+        if (search) {
+          const text = `${p.objeto} ${meta.executor} ${p.aditivoAtual} ${meta.cleanObs}`.toLowerCase();
+          if (!text.includes(search)) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById('desig-table-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 28px; color: var(--pmto-slate-400);">Nenhum processo encontrado para este filtro.</td></tr>';
+        return;
+      }
+
+      filtered.forEach((p, idx) => {
+        const meta = extractPrevisaoMeta(p.observacoes);
+        const anoMatch = (p.fimVigencia || '').match(/\d{4}/);
+        const ano = anoMatch ? anoMatch[0] : '--';
+        const valNum = parseCurrencyBR(p.valorTotal);
+
+        let prioridadeClass = 'badge-monitorar';
+        if (meta.prioridade === 'Alta') prioridadeClass = 'badge-vencido';
+        else if (meta.prioridade === 'Baixa') prioridadeClass = 'badge-regular';
+
+        const execBadge = meta.executor
+          ? `<span class="badge" style="background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0; font-weight:700; font-size:11.5px;">👤 ${escapeHTML(meta.executor)}</span>`
+          : `<span class="badge" style="background:#FEF3C7; color:#92400E; font-size:11px;">⚠️ Não designado</span>`;
+
+        const actionHtml = isAdmin()
+          ? `<button type="button" class="btn btn-sm ${meta.executor ? 'btn-secondary' : 'btn-primary'}" onclick="openDesignarModal('${p.id}')" style="font-size: 11px; padding: 4px 10px; ${!meta.executor ? 'background:#D97706; border-color:#B45309;' : ''}">${meta.executor ? '✏️ Alterar' : '👤 Designar'}</button>`
+          : `<button type="button" class="btn btn-secondary btn-sm" onclick="openPrevisaoModal('${p.id}')" style="font-size: 11px; padding: 3px 8px;">👁️ Ver</button>`;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${idx + 1}</td>
+          <td>
+            <strong style="color: var(--pmto-navy-primary); font-size: 13px;">${escapeHTML(p.objeto)}</strong>
+            ${meta.cleanObs ? `<div style="font-size: 11px; color: var(--pmto-slate-500); margin-top: 2px;">${escapeHTML(meta.cleanObs)}</div>` : ''}
+          </td>
+          <td style="text-align: center;"><span class="badge" style="background:#EFF6FF; color:#1D4ED8; font-weight:700;">${ano}</span></td>
+          <td class="td-num"><strong>${formatCurrencyBR(valNum)}</strong></td>
+          <td><span class="badge" style="background:#F1F5F9; color:#334155; font-size:11px;">${escapeHTML(p.aditivoAtual || 'Previsão')}</span></td>
+          <td style="text-align: center;"><span class="badge ${prioridadeClass}">${meta.prioridade}</span></td>
+          <td>${execBadge}</td>
+          <td style="text-align: right;">${actionHtml}</td>
+        `;
+        tbody.appendChild(tr);
+      });
     }
 
     /* --------------------------------------------------------------------------
